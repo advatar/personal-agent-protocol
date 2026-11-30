@@ -80,6 +80,7 @@ for (const root of [await generateKey(), await generateRsaKey()]) {
         metadata,
         jwks: { keys: [root.publicJwk] },
         token,
+        shortDelegation: await signSessionJwt({ ...common, delegation: await signDelegation({ root, delegated: delegated.publicJwk, iss: clientId, iat: now, lifetime: 3 }) }),
         signedIn: await signSessionJwt({ ...common, accessToken: "synthetic-oauth-token" }),
         negatives: [
             await signSessionJwt({ ...common, aud: "https://other.example" }),

@@ -71,6 +71,17 @@ impl ClientKeys {
         issuer: &str,
         now: i64,
     ) -> Result<String, Error> {
+        self.verify_client_assertion_with_deadline(token, issuer, now)
+            .map(|(id, _)| id)
+    }
+
+    /// Return the verified replay identity and its exclusive expiry (Unix seconds).
+    pub fn verify_client_assertion_with_deadline(
+        &self,
+        token: &str,
+        issuer: &str,
+        now: i64,
+    ) -> Result<(String, i64), Error> {
         #[derive(Deserialize)]
         struct Claims {
             iss: String,
@@ -117,7 +128,7 @@ impl ClientKeys {
             .find(|key| key.common.key_id.as_deref() == Some(&header.kid))
             .ok_or(Error::InvalidSession)?;
         verify_signature(token, key, algorithm)?;
-        Ok(claims.jti)
+        Ok((claims.jti, claims.exp))
     }
 
     pub fn from_metadata(metadata: &ApprovedClient, jwks: &[u8]) -> Result<Self, Error> {
@@ -180,6 +191,20 @@ impl Verifier {
         access: Option<AccessTokenBinding<'_>>,
         now: i64,
     ) -> Result<VerifiedSession, Error> {
+        self.verify_with_deadline(token, method, request_url, keys, access, now)
+            .map(|(session, _)| session)
+    }
+
+    /// Earliest exclusive expiry of the signed request and its operator delegation.
+    pub fn verify_with_deadline(
+        &self,
+        token: &str,
+        method: &str,
+        request_url: &str,
+        keys: &ClientKeys,
+        access: Option<AccessTokenBinding<'_>>,
+        now: i64,
+    ) -> Result<(VerifiedSession, i64), Error> {
         let (header, claims): (Header, SessionClaims) = parse(token)?;
         if header.alg != "ES256"
             || header.typ != "poppy-session+jwt"
@@ -258,14 +283,23 @@ impl Verifier {
                         ) => {}
             _ => return Err(Error::InvalidSession),
         }
-        Ok(VerifiedSession {
-            client_id: claims.iss,
-            session_id: claims.sid,
-            user_id: claims.sub,
-            agent_id: claims.agent_id,
-            request_id: claims.jti,
-            issued_at: claims.iat,
-        })
+        let deadline = delegated.exp.min(
+            claims
+                .iat
+                .saturating_add(self.max_age_seconds)
+                .saturating_add(1),
+        );
+        Ok((
+            VerifiedSession {
+                client_id: claims.iss,
+                session_id: claims.sid,
+                user_id: claims.sub,
+                agent_id: claims.agent_id,
+                request_id: claims.jti,
+                issued_at: claims.iat,
+            },
+            deadline,
+        ))
     }
 }
 
