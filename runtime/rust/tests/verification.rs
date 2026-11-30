@@ -14,6 +14,8 @@ struct Vector {
     token: String,
     #[serde(rename = "signedIn")]
     signed_in: String,
+    #[serde(rename = "shortDelegation")]
+    short_delegation: String,
     negatives: Vec<String>,
 }
 
@@ -40,6 +42,37 @@ fn upstream_validator_signatures_are_verified_without_sharing_signing_code() {
             )
             .is_ok()
         );
+        let issuer = "https://providehr.example/poppy";
+        let (_, expiry) = keys
+            .verify_client_assertion_with_deadline(&vector.assertion, issuer, vector.now)
+            .unwrap();
+        assert_eq!(expiry, vector.now + 120);
+        assert!(
+            keys.verify_client_assertion(&vector.assertion, issuer, expiry - 1)
+                .is_ok()
+        );
+        assert!(
+            keys.verify_client_assertion(&vector.assertion, issuer, expiry)
+                .is_err()
+        );
+        for (token, expected) in [
+            (&vector.token, vector.now + 61),
+            (&vector.short_delegation, vector.now + 3),
+        ] {
+            let verify_at = |at| {
+                verifier.verify_with_deadline(
+                    token,
+                    "GET",
+                    "https://providehr.example/v1/poppy/capabilities",
+                    &keys,
+                    None,
+                    at,
+                )
+            };
+            assert_eq!(verify_at(vector.now).unwrap().1, expected);
+            assert!(verify_at(expected - 1).is_ok());
+            assert!(verify_at(expected).is_err());
+        }
         for assertion in &vector.invalid_assertions {
             assert!(
                 keys.verify_client_assertion(
