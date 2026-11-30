@@ -1,3 +1,8 @@
+## Poppy OAuth operator client assertions
+
+- [x] Verify ES256/PS384 private_key_jwt with independent upstream signer tests.
+- [ ] Verify build and commit/push owned runtime support.
+
 # ProvidEHR Company runtime
 
 Tracking is in the ProvidEHR issue for the Poppy entry point (this fork has issues disabled).

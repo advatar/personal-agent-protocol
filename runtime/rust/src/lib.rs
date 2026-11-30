@@ -63,6 +63,63 @@ pub struct ClientKeys {
 }
 
 impl ClientKeys {
+    /// Authenticate a private_key_jwt against this approved operator. The caller
+    /// must atomically consume (client_id, jti) in durable storage before use.
+    pub fn verify_client_assertion(
+        &self,
+        token: &str,
+        issuer: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        #[derive(Deserialize)]
+        struct Claims {
+            iss: String,
+            sub: String,
+            aud: String,
+            iat: i64,
+            exp: i64,
+            jti: String,
+        }
+        #[derive(Deserialize)]
+        struct AssertionHeader {
+            alg: String,
+            kid: String,
+            typ: Option<String>,
+            crit: Option<Vec<String>>,
+            b64: Option<bool>,
+        }
+        let (header, claims): (AssertionHeader, Claims) = parse(token)?;
+        let algorithm = match header.alg.as_str() {
+            "ES256" => Algorithm::ES256,
+            "PS384" => Algorithm::PS384,
+            _ => return Err(Error::InvalidSession),
+        };
+        if header.typ.as_deref().is_some_and(|typ| typ != "JWT")
+            || header.crit.is_some_and(|values| !values.is_empty())
+            || header.b64 == Some(false)
+            || claims.iss != self.client_id
+            || claims.sub != self.client_id
+            || claims.aud != issuer
+            || now < 0
+            || claims.iat < 0
+            || claims.iat > now.saturating_add(5)
+            || claims.exp <= now
+            || claims.exp <= claims.iat
+            || claims.exp.saturating_sub(claims.iat) > 300
+            || !opaque_id(&claims.jti)
+            || claims.jti.len() < 16
+        {
+            return Err(Error::InvalidSession);
+        }
+        let key = self
+            .keys
+            .iter()
+            .find(|key| key.common.key_id.as_deref() == Some(&header.kid))
+            .ok_or(Error::InvalidSession)?;
+        verify_signature(token, key, algorithm)?;
+        Ok(claims.jti)
+    }
+
     pub fn from_metadata(metadata: &ApprovedClient, jwks: &[u8]) -> Result<Self, Error> {
         metadata.validate()?;
         #[derive(Deserialize)]
