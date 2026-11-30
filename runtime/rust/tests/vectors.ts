@@ -1,6 +1,8 @@
 // Generate fresh, non-production requests using the upstream validator's actual
 // signing code. Output contains public keys and short-lived test tokens only.
 import {
+    signJwt,
+    signPs384,
     generateKey,
     generateRsaKey,
     signDelegation,
@@ -42,7 +44,37 @@ for (const root of [await generateKey(), await generateRsaKey()]) {
         iat: now,
     };
     const token = await signSessionJwt(common);
+    const assertionClaims = {
+        iss: clientId,
+        sub: clientId,
+        aud: companyId + "/poppy",
+        iat: now,
+        exp: now + 120,
+        jti: randomId(),
+    };
+    const assertion = (claims: Record<string, unknown>) =>
+        (root.publicJwk.kty === "RSA" ? signPs384 : signJwt)(
+            {
+                typ: "JWT",
+                alg: root.publicJwk.kty === "RSA" ? "PS384" : "ES256",
+                kid: "operator-key",
+            },
+            claims,
+            root.privateKey,
+        );
+
     cases.push({
+        assertion: await assertion(assertionClaims),
+        invalidAssertions: await Promise.all(
+            [
+                { ...assertionClaims, aud: companyId + "/poppy/oauth/token" },
+                { ...assertionClaims, sub: "other-client" },
+                { ...assertionClaims, exp: now },
+                { ...assertionClaims, exp: now + 600 },
+                { ...assertionClaims, iat: now + 60 },
+                { ...assertionClaims, jti: "short" },
+            ].map(assertion),
+        ),
         name: root.publicJwk.kty,
         now,
         metadata,

@@ -4,6 +4,9 @@ use std::process::Command;
 
 #[derive(Deserialize)]
 struct Vector {
+    assertion: String,
+    #[serde(rename = "invalidAssertions")]
+    invalid_assertions: Vec<String>,
     name: String,
     now: i64,
     metadata: ApprovedClient,
@@ -29,6 +32,32 @@ fn upstream_validator_signatures_are_verified_without_sharing_signing_code() {
         let keys =
             ClientKeys::from_metadata(&vector.metadata, &serde_json::to_vec(&vector.jwks).unwrap())
                 .unwrap();
+        assert!(
+            keys.verify_client_assertion(
+                &vector.assertion,
+                "https://providehr.example/poppy",
+                vector.now
+            )
+            .is_ok()
+        );
+        for assertion in &vector.invalid_assertions {
+            assert!(
+                keys.verify_client_assertion(
+                    assertion,
+                    "https://providehr.example/poppy",
+                    vector.now
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            keys.verify_client_assertion(
+                &vector.assertion,
+                "https://other.example/poppy",
+                vector.now
+            )
+            .is_err()
+        );
         let verify = |token: &str| {
             verifier.verify(
                 token,
