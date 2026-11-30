@@ -1,0 +1,18 @@
+[package]
+name = "poppy-company"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Company-side Personal Agent Protocol verification"
+repository = "https://github.com/advatar/personal-agent-protocol"
+
+[dependencies]
+base64 = "0.22"
+jsonwebtoken = { version = "=10.4.0", default-features = false, features = ["aws_lc_rs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+url = "2"
+
+[dev-dependencies]

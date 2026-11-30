@@ -3,3 +3,4 @@ out/
 pnpm-lock.yaml
 skills/
 .claude-plugin/
+runtime/rust/target/
