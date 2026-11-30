@@ -55,7 +55,7 @@ for (const root of [await generateKey(), await generateRsaKey()]) {
             await signSessionJwt({ ...common, url: companyId + "/other" }),
             await signSessionJwt({ ...common, iat: now - 61 }),
             await signSessionJwt({ ...common, iat: now + 60 }),
-            await signSessionJwt({ ...common, delegation: undefined }),
+            await signSessionJwt({ ...common, delegation: null }),
             await signSessionJwt({ ...common, typ: "JWT" }),
             await signSessionJwt({ ...common, kid: "wrong-key" }),
         ],
