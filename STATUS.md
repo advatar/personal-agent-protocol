@@ -1,7 +1,7 @@
 ## Poppy OAuth operator client assertions
 
 - [x] Verify ES256/PS384 private_key_jwt with independent upstream signer tests.
-- [ ] Verify build and commit/push owned runtime support.
+- [x] Verify build and commit/push owned runtime support. Rust tests and Clippy pass; TypeScript and static build pass. Tracks ProvidEHR #2665.
 
 # ProvidEHR Company runtime
 
